@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng nhập/Đăng ký</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style_auth.css') }}">
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <style>
+        /* Thêm style cho thông báo lỗi JS */
+        .error-js {
+            color: #ff0000;
+            font-size: 0.9em;
+            margin-top: 10px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="container">
+        
+        <div class="form-container sign-up-container">
+            <form id="register-form">
+                <h1>Tạo tài khoản</h1>
+                <div class="input-group">
+                    <input type="email" id="register-email" placeholder="Email" required />
+                </div>
+                <div class="input-group">
+                    <input type="password" id="register-password" placeholder="Mật khẩu (ít nhất 6 ký tự)" required />
+                </div>
+                <div class="input-group">
+                    <input type="password" id="register-confirm" placeholder="Xác nhận mật khẩu" required />
+                </div>
+                <button type="submit">Đăng ký</button>
+                <p class="error-js" id="register-error"></p>
+            </form>
+        </div>
+
+        <div class="form-container sign-in-user-container">
+            <form id="login-form">
+                <h1>Đăng nhập</h1>
+                <div class="input-group">
+                    <input type="email" id="login-email" placeholder="Email" required />
+                </div>
+                <div class="input-group">
+                    <input type="password" id="login-password" placeholder="Mật khẩu" required />
+                </div>
+                <button type="submit">Đăng nhập</button>
+                <p class="error-js" id="login-error"></p>
+            </form>
+        </div>
+
+        <div class="toggle-container">
+            <div class="toggle">
+                <div class="toggle-panel toggle-left">
+                    <h1>Chào mừng trở lại!</h1>
+                    <p>Đăng nhập để kết nối với chúng tôi</p>
+                    <button class="hidden" id="login-user">Đăng nhập</button>
+                </div>
+                <div class="toggle-panel toggle-right">
+                    <h1>Xin chào!</h1>
+                    <p>Đăng ký tài khoản để bắt đầu hành trình</p>
+                    <button class="hidden" id="register">Đăng ký</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ▼▼▼ Cấu hình Firebase của bạn (LẤY TỪ FILE INDEX.HTML) ▼▼▼
+        const firebaseConfig = {
+            apiKey: "AIzaSyBLyDu4j3UPo2vilWEng_F1-cfPoQJ_T3o",
+            authDomain: "esp32-a12b7.firebaseapp.com",
+            databaseURL: "https://esp32-a12b7-default-rtdb.firebaseio.com",
+            projectId: "esp32-a12b7",
+            storageBucket: "esp32-a12b7.firebasestorage.app",
+            messagingSenderId: "698207289868",
+            appId: "1:698207289868:web:00103b89d1bc20b644a429",
+            measurementId: "G-HHP077Y68M"
+        };
+        // Khởi tạo Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+
+        // --- Logic cho các nút bấm UI ---
+        const container = document.getElementById('container');
+        const registerBtn = document.getElementById('register');
+        const loginUserBtn = document.getElementById('login-user');
+
+        registerBtn.addEventListener('click', () => {
+            container.classList.add("active");
+        });
+
+        loginUserBtn.addEventListener('click', () => {
+            container.classList.remove("active");
+        });
+
+        // --- Logic Form Đăng nhập ---
+        const loginForm = document.getElementById('login-form');
+        const loginError = document.getElementById('login-error');
+        
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault(); // Ngăn form submit
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            
+            loginError.textContent = 'Đang đăng nhập...';
+
+            auth.setPersistence(firebase.auth.Auth.Persistence.SESSION)
+                .then(() => {
+                    // Sau khi cài xong mới thực hiện đăng nhập
+                    return auth.signInWithEmailAndPassword(email, password);
+                })
+                .then((userCredential) => {
+                    console.log('Đăng nhập thành công:', userCredential.user);
+                    window.location.href = "/"; 
+                })
+                .catch((error) => {
+                    console.error('Lỗi đăng nhập:', error);
+                    loginError.textContent = 'Email hoặc mật khẩu không đúng.';
+                });
+
+            auth.signInWithEmailAndPassword(email, password)
+                .then((userCredential) => {
+                    // Đăng nhập thành công, chuyển hướng đến trang dashboard
+                    console.log('Đăng nhập thành công:', userCredential.user);
+                    window.location.href = "/"; // Chuyển về trang chủ (index.html)
+                })
+                .catch((error) => {
+                    // Xử lý lỗi
+                    console.error('Lỗi đăng nhập:', error);
+                    loginError.textContent = 'Email hoặc mật khẩu không đúng.';
+                });
+        });
+
+        // --- Logic Form Đăng ký ---
+        const registerForm = document.getElementById('register-form');
+        const registerError = document.getElementById('register-error');
+
+        registerForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('register-email').value;
+            const password = document.getElementById('register-password').value;
+            const confirm = document.getElementById('register-confirm').value;
+
+            if (password !== confirm) {
+                registerError.textContent = 'Mật khẩu không khớp.';
+                return;
+            }
+
+            registerError.textContent = 'Đang tạo tài khoản...';
+
+            auth.createUserWithEmailAndPassword(email, password)
+                .then((userCredential) => {
+                    // Đăng ký thành công
+                    console.log('Đăng ký thành công:', userCredential.user);
+                    alert('Đăng ký thành công! Vui lòng đăng nhập.');
+                    // Tự động chuyển về tab đăng nhập
+                    container.classList.remove("active");
+                    registerError.textContent = '';
+                    document.getElementById('login-email').value = email; // Tự điền email
+                })
+                .catch((error) => {
+                    // Xử lý lỗi
+                    console.error('Lỗi đăng ký:', error);
+                    if (error.code === 'auth/weak-password') {
+                        registerError.textContent = 'Mật khẩu quá yếu (cần ít nhất 6 ký tự).';
+                    } else if (error.code === 'auth/email-already-in-use') {
+                        registerError.textContent = 'Email này đã được sử dụng.';
+                    } else {
+                        registerError.textContent = 'Đã xảy ra lỗi. Vui lòng thử lại.';
+                    }
+                });
+        });
+
+        // Tự động chuyển đến dashboard nếu user đã đăng nhập
+        auth.onAuthStateChanged((user) => {
+            if (user) {
+                console.log('User đã đăng nhập, chuyển hướng...');
+                window.location.href = "/";
+            }
+        });
+
+    </script>
+    
+    </body>
+</html>

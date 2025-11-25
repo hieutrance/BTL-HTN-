@@ -1,0 +1,30 @@
+{
+  "sensor_data": {
+    "esp32_01": {
+      "last": {
+        "temperature": 0,
+        "humidity": 0,
+        "soilmoisture": 0
+      }
+    }
+  },
+  "device_config": {
+    "esp32_01": {
+      "deviceId": "ESP32_New",
+      "dataCycle": 5000,
+      "wifiSSID": "",
+      "wifiPassword": ""
+    }
+  },
+  "devices": {
+    "esp32_01": {
+      "relaycontrol": "OFF",
+      "autoenable": "OFF"
+    }
+  },
+  "schedules": {
+    "esp32_01": {
+       "placeholder": "init" 
+    }
+  }
+}

@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Tưới Tiêu Thông Minh</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" integrity="sha512-9usAa10IRO0HhonpyAIVpjrylPvoDwiPUiKdWk5t3PyolY1cOd4DSE0Ga+ri4AuTroPR5aQvXU9xC6qOPnzFeg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <!-- Thêm Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    
+    <script>
+        
+        const firebaseConfig = {
+            apiKey: "AIzaSyBLyDu4j3UPo2vilWEng_F1-cfPoQJ_T3o",
+            authDomain: "esp32-a12b7.firebaseapp.com",
+            databaseURL: "https://esp32-a12b7-default-rtdb.firebaseio.com",
+            projectId: "esp32-a12b7",
+            storageBucket: "esp32-a12b7.firebasestorage.app",
+            messagingSenderId: "698207289868",
+            appId: "1:698207289868:web:00103b89d1bc20b644a429",
+            measurementId: "G-HHP077Y68M"
+        };
+        // Khởi tạo Firebase
+        firebase.initializeApp(firebaseConfig);
+    </script>
+
+
+
+    <style>
+        #predict_result table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        #predict_result th, #predict_result td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        #predict_result th {
+            background-color: #f2f2f2;
+            font-weight: bold;
+        }
+        #predict_result p {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="main-header">
+            <h1><i class="fas fa-seedling"></i> Hệ Thống Tưới Tiêu Thông Minh</h1>
+            <button class="logout-button" onclick="confirmLogout()"><i class="fas fa-sign-out-alt"></i> Đăng xuất</button>
+        </header>
+
+        <section class="dashboard">
+            <div class="card sensor-card">
+                <div class="card-header">
+                    <i class="fas fa-thermometer-half card-icon temperature"></i>
+                    <h3>Nhiệt độ</h3>
+                </div>
+                <p class="sensor-value" id="temperature">-- °C</p>
+            </div>
+            <div class="card sensor-card">
+                 <div class="card-header">
+                    <i class="fas fa-tint card-icon humidity"></i>
+                    <h3>Độ ẩm không khí</h3>
+                 </div>
+                <p class="sensor-value" id="humidity">-- %</p>
+            </div>
+            <div class="card sensor-card">
+                 <div class="card-header">
+                    <i class="fas fa-water card-icon soil"></i>
+                    <h3>Độ ẩm đất</h3>
+                 </div>
+                <p class="sensor-value" id="soilmoisture">-- %</p>
+            </div>
+        </section>
+
+        
+
+        <div class="main-content">
+
+
+<!----------LEFT COLUMN---------------------------------------------------------------------------------------------->
+
+        <div class="control-column">
+
+                <section>
+                    <h2 class="column-label"><i class="fas fa-sliders-h"></i> Cấu hình & Điều khiển hệ thống</h2>
+
+                </section>
+
+                <section class="section card">
+                    <h2 class="section-title"><i class="fas fa-wifi"></i> Trạng thái kết nối</h2>
+                    <p id="connection_status">Đang kiểm tra...</p>
+                </section>
+
+                <!-- CAU HINH ESP32 -->
+                <section class="section card">
+                    <h2 class="section-title"><i class="fas fa-bullseye"></i> Cấu hình ESP32</h2>
+                    <div class="input-group">
+                        <label for="data_cycle_input">Data Cycle (ms)</label>
+                        <input type="number" id="data_cycle_input">
+                    </div>
+
+                    <button class="btn btn-schedule" onclick="saveESPConfig()">
+                        <i class="fas fa-save"></i> Lưu Cấu Hình
+                    </button>
+                </section>
+
+
+                <section class="section card">
+                    <h2 class="section-title"><i class="fas fa-water"></i> Điều khiển </h2>
+                    <div class="control-item">
+                        <label class="switch">
+                            <input type="checkbox" id="pump_switch" onchange="togglePump(this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                        <span class="switch-label">Tắt/Bật Bơm</span>
+                    </div>
+                    <div class="control-item">
+                        <label class="switch">
+                            <input type="checkbox" id="light_switch" onchange="toggleLight(this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                        <span class="switch-label">Tắt/Bật Đèn</span>
+                    </div>
+                </section>
+                
+    <section class="section card">
+    <h2 class="section-title"><i class="fas fa-cogs"></i> Chế độ tự động cảnh báo</h2>
+    
+    <div class="control-item">
+        <label class="switch">
+            <input type="checkbox" id="auto_switch" onchange="toggleAutoMode(this.checked)">
+            <span class="slider"></span>
+        </label>
+        <span class="switch-label">Bật Tự động</span>
+    </div>
+
+    <h2 class="section-title" style="margin-top: 20px;"><i class="fas fa-bullseye"></i> Thiết lập mức an toàn</h2>
+    
+        <div id="threshold_config_area" style="transition: opacity 0.3s;">
+        
+        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; margin-bottom: 5px; font-weight: bold; font-size: 0.9em; color: #666;">
+            <div>Thông số</div>
+            <div>Min</div>
+            <div>Max</div>
+        </div>
+
+
+         <div class="input-group" style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; align-items: center; margin-bottom: 0;">
+            <label><i class="fas fa-thermometer-half" style="color: #ff9800;"></i> Nhiệt độ (°C)</label>
+            <input type="number" id="temp_min" class="threshold-input" value="23" onchange="updateThresholds()">
+            <input type="number" id="temp_max" class="threshold-input" value="33" onchange="updateThresholds()">
+        </div>
+        <p id="temp_alert" style="font-size: 0.85rem; margin: 0 0 10px 0; font-style: italic; color: #666;">---</p>
+
+        <div class="input-group" style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; align-items: center; margin-bottom: 0;">
+            <label><i class="fas fa-water" style="color: #8d6e63;"></i> Độ ẩm đất (%)</label>
+            <input type="number" id="soil_min" class="threshold-input" value="40" onchange="updateThresholds()">
+            <input type="number" id="soil_max" class="threshold-input" value="76" onchange="updateThresholds()">
+        </div>
+        <p id="soil_alert" style="font-size: 0.85rem; margin: 0 0 10px 0; font-style: italic; color: #666;">---</p>
+
+     
+
+        <div class="input-group" style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; align-items: center; margin-bottom: 0;">
+            <label><i class="fas fa-tint" style="color: #2196F3;"></i>Độ ẩm không khí (%)</label>
+            <input type="number" id="hum_min" class="threshold-input" value="49" onchange="updateThresholds()">
+            <input type="number" id="hum_max" class="threshold-input" value="87" onchange="updateThresholds()">
+        </div>
+        <p id="hum_alert" style="font-size: 0.85rem; margin: 0 0 10px 0; font-style: italic; color: #666;">---</p>
+
+    </div>
+</section>
+
+
+</div>
+
+
+
+<!----------RIGHT COLUMN---------------------------------------------------------------------------------------------->
+
+            <div class="feature-column">
+
+                <h2 class="column-label"><i class="fas fa-calendar-alt"></i> Lập lịch & Giám sát</h2>
+
+                <section class="section card">
+                    <h2 class="section-title"><i class="fas fa-chart-line"></i> Lịch sử cảm biến</h2>
+                    <canvas id="sensorChart" style="max-height: 250px;"></canvas>
+                    <div class="input-group">
+                        <label for="chart_type">Loại dữ liệu:</label>
+                        <select id="chart_type" onchange="updateChart()">
+                            <option value="temperature">Nhiệt độ</option>
+                            <option value="humidity">Độ ẩm không khí</option>
+                            <option value="soilmoisture">Độ ẩm đất</option>
+                        </select>
+                    </div>
+                </section>
+                
+                <section class="section card">
+                    <h2 class="section-title"><i class="fas fa-calendar-alt"></i> Lập lịch tưới</h2>
+                    <div class="input-group">
+                        <label for="scheduled_time">Thời gian bật:</label>
+                        <input type="datetime-local" id="scheduled_time" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="off_time">Thời gian tắt:</label>
+                        <input type="datetime-local" id="off_time" required>
+                    </div>
+
+                    <div class="repeat-row">
+                        <label for="repeat_daily">Lặp lại hằng ngày</label>
+                        <input type="checkbox" id="repeat_daily">
+                    </div>
+
+
+                    <button class="btn btn-schedule" onclick="scheduleIrrigation()"><i class="fas fa-clock"></i> Thêm Lịch</button>
+                    <div id="schedules_list_container">
+                        <h3>Lịch đang chờ:</h3>
+                        <ul id="schedules"><li>Chưa có lịch nào.</li></ul>
+                    </div>
+                </section>    
+                
+            </div>
+        </div>
+
+
+    <section class="section card">
+    <h2 class="section-title"><i class="fas fa-robot"></i> Trợ lý AI</h2>
+    <div class="chat-box" style="margin-top: 10px;">
+        <div id="chat_response" style="background: #f1f8e9; padding: 10px; border-radius: 5px; margin-bottom: 10px; min-height: 50px; font-size: 0.9em;">
+            Xin chào! Tôi có thể giúp gì cho khu vườn của bạn?
+        </div>
+        <div class="input-group" style="display: flex; gap: 5px;">
+            <input type="text" id="user_question" placeholder="VD: Cây có ổn không?" style="flex: 1;">
+            <button class="btn btn-schedule" onclick="askAI()" style="width: auto; margin: 0;"><i class="fas fa-paper-plane"></i></button>
+        </div>
+    </div>
+    </section>
+   
+    </div>
+    
+
+    <script>
+        let lastPumpState = null;
+        let lastAutoState = null;
+        let sensorChart = null;
+        let currentUserId = null;
+        let lastLightState = null;
+
+
+        async function fetchWithAuth(url, options = {}) {
+            const user = firebase.auth().currentUser;
+            if (!user) {
+                console.error("Không có người dùng đăng nhập!");
+                // Chuyển về trang login nếu chưa đăng nhập
+                window.location.href = "/login"; // (Hoặc tên file login của bạn)
+                return;
+            }
+
+            try {
+                // Lấy ID Token mới nhất
+                const token = await user.getIdToken(); // true để ép lấy token mới
+
+                // Tạo headers mới nếu chưa có
+                if (!options.headers) {
+                    options.headers = {};
+                }
+
+                // Đính kèm token vào header
+                options.headers['Authorization'] = 'Bearer ' + token;
+
+                // Thêm 'Content-Type' nếu là POST form
+                if (options.body && options.body instanceof FormData) {
+                    // Không cần 'Content-Type', fetch tự xử lý
+                } else if (options.body && typeof options.body === 'string') {
+
+                    // Giả sử là x-www-form-urlencoded
+                    options.headers['Content-Type'] = 'application/x-www-form-urlencoded';
+                } else if (options.body && typeof options.body === 'object' && !(options.body instanceof FormData)) {
+                    // Nếu là JSON
+                    options.body = JSON.stringify(options.body);
+                    options.headers['Content-Type'] = 'application/json';
+                }
+
+                // Gọi fetch gốc
+                const response = await fetch(url, options);
+
+                // Nếu token hết hạn hoặc không hợp lệ (Flask trả 401)
+                if (response.status === 401) {
+                    console.error("Token không hợp lệ hoặc hết hạn. Đăng xuất...");
+                    await firebase.auth().signOut();
+                    window.location.href = "/login";
+                    return;
+                }
+
+                return response;
+
+            } catch (error) {
+                console.error('Lỗi khi fetch (fetchWithAuth):', error);
+                throw error;
+            }
+        }
+
+
+///////////////////////////////////////////////////////////////////////////////////////
+        function confirmLogout() {
+                    if (confirm("Bạn có chắc chắn muốn đăng xuất?")) {
+                        firebase.auth().signOut().then(() => {
+                            // Đăng xuất thành công, chuyển về trang login
+                            console.log("Đã đăng xuất");
+                            window.location.href = "/login"; // (Hoặc tên file login của bạn)
+                        }).catch((error) => {
+                            console.error("Lỗi khi đăng xuất:", error);
+                        });
+                    }
+                }
+
+        
+        function updateSensorData() {
+    fetchWithAuth('/sensor_data')
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                document.getElementById('temperature').textContent = 'Lỗi';
+                document.getElementById('humidity').textContent = 'Lỗi';
+                document.getElementById('soilmoisture').textContent = 'Lỗi';
+            } else {
+                // Cập nhật hiển thị số liệu
+                document.getElementById('temperature').textContent = parseFloat(data.temperature).toFixed(1) + ' °C';
+                document.getElementById('humidity').textContent = parseFloat(data.humidity).toFixed(1) + ' %';
+                document.getElementById('soilmoisture').textContent = parseFloat(data.soilmoisture).toFixed(1) + ' %';
+
+                ///////////////////////////
+                if (lastAutoState === 'ON') {
+                     checkAndShowAlert('soil', parseFloat(data.soilmoisture), 'soil_min', 'soil_max', 'soil_alert');
+                     checkAndShowAlert('temp', parseFloat(data.temperature), 'temp_min', 'temp_max', 'temp_alert');
+                     checkAndShowAlert('hum', parseFloat(data.humidity), 'hum_min', 'hum_max', 'hum_alert');
+                } else {
+                    // Nếu tắt Auto thì reset về trạng thái chờ
+                    document.getElementById('soil_alert').innerText = "---";
+                    document.getElementById('temp_alert').innerText = "---";
+                    document.getElementById('hum_alert').innerText = "---";
+                    
+                    // Xóa màu sắc
+                    document.getElementById('soil_alert').style.color = "#666";
+                    document.getElementById('temp_alert').style.color = "#666";
+                    document.getElementById('hum_alert').style.color = "#666";
+                }
+
+
+                // Logic tự động bật tắt bơm (chỉ giữ lại phần này)
+                if (lastAutoState === 'ON') {
+                    const soilMoisture = parseFloat(data.soilmoisture);
+                    // Lưu ý: Lấy giá trị từ input soil_min/max mới
+                    const soilMin = parseFloat(document.getElementById('soil_min').value) || 40;
+                    const soilMax = parseFloat(document.getElementById('soil_max').value) || 80;
+
+                    if (soilMoisture < soilMin && lastPumpState !== 'ON') {
+                        sendCommand('relaycontrol', 'ON');
+                        console.log('Auto: Đất khô -> Bật bơm');
+                    } else if (soilMoisture >= soilMax && lastPumpState !== 'OFF') {
+                        sendCommand('relaycontrol', 'OFF');
+                        console.log('Auto: Đất ẩm -> Tắt bơm');
+                    }
+                }
+            }
+            updateChart(); 
+            
+        })
+        .catch(error => {
+            console.error('Lỗi lấy dữ liệu cảm biến:', error);
+        });
+}
+
+
+function checkAndShowAlert(type, value, minId, maxId, alertId) {
+
+    const min = parseFloat(document.getElementById(minId).value);
+    const max = parseFloat(document.getElementById(maxId).value);
+    const alertEl = document.getElementById(alertId);
+
+ 
+    if (value < min) {
+        alertEl.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Cảnh báo: Thấp dưới ngưỡng an toàn!';
+        alertEl.style.color = '#d32f2f'; // Màu đỏ đậm
+        alertEl.style.fontWeight = 'bold';
+    } else if (value > max) {
+        alertEl.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Cảnh báo: Cao vượt ngưỡng an toàn!';
+        alertEl.style.color = '#d32f2f'; // Màu đỏ đậm
+        alertEl.style.fontWeight = 'bold';
+    } else {
+        alertEl.innerHTML = '<i class="fas fa-check-circle"></i> Trạng thái bình thường';
+        alertEl.style.color = '#2ecc71'; // Màu xanh lá
+        alertEl.style.fontWeight = 'normal';
+    }
+}
+
+        function togglePump(isChecked) {
+            const newState = isChecked ? 'ON' : 'OFF';
+            if (newState !== lastPumpState) {
+                sendCommand('relaycontrol', newState);
+            } else {
+                console.log("Trạng thái bơm không đổi, không gửi lệnh.");
+            }
+        }
+
+        function syncPumpState() {
+            fetchWithAuth('/pump_state')
+                .then(response => response.json())
+                .then(data => {
+                    const pumpSwitch = document.getElementById('pump_switch');
+                    const currentState = data.state === 'ON';
+                    const uiState = pumpSwitch.checked;
+                    console.log(`Sync Pump: Adafruit State = ${data.state}, UI State = ${uiState}`);
+                    if (currentState !== uiState) {
+                        console.log("Trạng thái khác biệt -> Cập nhật UI");
+                        pumpSwitch.checked = currentState;
+                    }
+                    lastPumpState = data.state;
+                })
+                .catch(error => console.error('Lỗi đồng bộ trạng thái bơm:', error));
+        }
+
+        // Hàm gửi lệnh bật/tắt đèn
+        function toggleLight(isChecked) {
+            const newState = isChecked ? 'ON' : 'OFF';
+            if (newState !== lastLightState) {
+                // Gửi lệnh với feed là 'lightcontrol'
+                sendCommand('lightcontrol', newState);
+            }
+        }
+
+        function syncLightState() {
+            fetchWithAuth('/light_state')
+                .then(response => response.json())
+                .then(data => {
+                    const lightSwitch = document.getElementById('light_switch');
+                    const currentState = data.state === 'ON';
+                    const uiState = lightSwitch.checked;
+                    
+                    if (currentState !== uiState) {
+                        lightSwitch.checked = currentState;
+                    }
+                    lastLightState = data.state;
+                })
+                .catch(error => console.error('Lỗi đồng bộ đèn:', error));
+        }
+
+        function syncAutoState() {
+            fetchWithAuth('/auto_state')
+                .then(response => response.json())
+                .then(data => {
+                    const autoSwitch = document.getElementById('auto_switch');
+                    const area = document.getElementById('threshold_config_area'); // Lấy khu vực cấu hình
+                    
+                    const currentState = data.state === 'ON';
+                    const uiState = autoSwitch.checked;
+                    
+                    // Cập nhật nút gạt
+                    if (currentState !== uiState) {
+                        autoSwitch.checked = currentState;
+                    }
+                    
+                    // Cập nhật giao diện (Mờ/Rõ) dựa trên trạng thái tải về
+                    if (currentState) {
+                        area.style.opacity = '1';
+                        area.style.pointerEvents = 'auto';
+                    } else {
+                        area.style.opacity = '0.5';
+                        area.style.pointerEvents = 'none';
+                    }
+
+                    lastAutoState = data.state;
+                })
+                .catch(error => console.error('Lỗi đồng bộ trạng thái chế độ tự động:', error));
+        }
+
+        // function updateSoilTarget() {
+        //     const min = document.getElementById('soil_min').value;
+        //     const max = document.getElementById('soil_max').value;
+        //     if (min && max && parseFloat(min) <= parseFloat(max)) {
+        //         document.getElementById('soil_min_value').textContent = min;
+        //         document.getElementById('soil_max_value').textContent = max;
+        //         fetchWithAuth('/update_soil_target', {
+        //             method: 'POST',
+        //             headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        //             body: `soil_min=${min}&soil_max=${max}`
+        //         })
+        //         .then(response => response.json())
+        //         .then(data => {
+        //             if (!data.success) {
+        //                 console.error('Lỗi cập nhật mục tiêu độ ẩm đất:', data.error);
+        //             }
+        //         })
+        //         .catch(error => console.error('Lỗi gửi mục tiêu độ ẩm đất:', error));
+        //     }
+        // }
+
+
+function updateThresholds() {
+    const configData = {
+        soil_min: parseFloat(document.getElementById('soil_min').value),
+        soil_max: parseFloat(document.getElementById('soil_max').value),
+        
+        // Lấy thêm nhiệt độ và độ ẩm (nếu giao diện có)
+        temp_min: parseFloat(document.getElementById('temp_min').value) || 0,
+        temp_max: parseFloat(document.getElementById('temp_max').value) || 100,
+        hum_min: parseFloat(document.getElementById('hum_min').value) || 0,
+        hum_max: parseFloat(document.getElementById('hum_max').value) || 100
+    };
+
+    console.log("Đang gửi cấu hình:", configData);
+
+   fetchWithAuth('/update_thresholds', { 
+        method: 'POST',
+        body: configData 
+    })
+    .then(response => response.json())
+    .then(data => {
+        if(data.success) {
+            console.log("Đã cập nhật ngưỡng thành công!");
+        } else {
+            console.error("Lỗi server:", data.error);
+        }
+    })
+    .catch(err => console.error("Lỗi gửi ngưỡng:", err));
+}
+
+
+// HAM XU LY SCHEDULER
+
+        function scheduleIrrigation() {
+            // 1. Lấy giá trị từ các ô input
+            const scheduled_time = document.getElementById('scheduled_time').value;
+            const off_time = document.getElementById('off_time').value;
+            
+            // Lấy trạng thái checkbox (True/False)
+            const repeatEl = document.getElementById('repeat_daily');
+            const isRepeat = repeatEl ? repeatEl.checked : false;
+
+            // 2. Kiểm tra dữ liệu đầu vào
+            if (!scheduled_time || !off_time) {
+                alert('Vui lòng nhập cả thời gian bật và tắt.');
+                return;
+            }
+            
+            if (new Date(off_time) <= new Date(scheduled_time)) {
+                alert('Thời gian tắt phải sau thời gian bật.');
+                return;
+            }
+
+            // 3. Đóng gói dữ liệu gửi đi
+            const formData = new FormData();
+            formData.append('scheduled_time', scheduled_time);
+            formData.append('off_time', off_time);
+            
+            // Quan trọng: Chỉ gửi 'on' nếu checkbox được tích
+            if (isRepeat) {
+                formData.append('repeat_daily', 'on');
+            }
+
+            // 4. Gửi lên Server
+            fetchWithAuth('/schedule', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    console.log('Lập lịch thành công');
+                    updateSchedules(); // Tải lại danh sách ngay lập tức
+                    
+                    // Reset form về trắng
+                    document.getElementById('scheduled_time').value = '';
+                    document.getElementById('off_time').value = '';
+                    if(repeatEl) repeatEl.checked = false; 
+                } else {
+                    console.error('Lỗi lập lịch:', data.error);
+                    alert('Lỗi lập lịch: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Lỗi gửi yêu cầu lập lịch:', error);
+                alert('Lỗi kết nối khi gửi yêu cầu lập lịch.');
+            });
+        }
+
+
+         
+        function deleteSchedule(id) {
+            if (!confirm(`Bạn có chắc muốn xóa lịch #${id}?`)) {
+                return;
+            }
+            fetchWithAuth(`/delete_schedule/${id}`, {
+                method: 'DELETE'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    console.log(`Đã xóa lịch với ID ${id}`);
+                    updateSchedules();
+                } else {
+                    console.error('Lỗi xóa lịch:', data.error);
+                    alert('Lỗi xóa lịch: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Lỗi gửi yêu cầu xóa lịch:', error);
+                alert('Lỗi kết nối khi gửi yêu cầu xóa lịch.');
+            });
+        }
+
+        function formatDateTime(isoString) {
+            if (!isoString) return 'N/A';
+            try {
+                const date = new Date(isoString);
+                const options = { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' };
+                return date.toLocaleString('vi-VN', options);
+            } catch (e) {
+                console.error("Lỗi định dạng ngày giờ:", e);
+                return isoString;
+            }
+        }
+
+
+function updateSchedules() {
+    console.log("Đang tải danh sách lịch...");
+    fetchWithAuth('/schedules')
+        .then(response => response.json())
+        .then(data => {
+            const schedulesList = document.getElementById('schedules');
+            
+            if (Array.isArray(data) && data.length > 0) {
+                let html = '';
+                data.forEach(s => {
+                    let formattedStart = formatDateTime(s.scheduled_time);
+                    let formattedEnd = formatDateTime(s.off_time);
+                    
+                    // Kiểm tra cờ repeat_daily để hiển thị nhãn
+                    let repeatLabel = s.repeat_daily 
+                        ? '<br><span style="color: #2ecc71; font-size: 0.85em; font-weight: bold;"><i class="fas fa-sync-alt"></i> Lặp lại hằng ngày</span>' 
+                        : '';
+                    
+                    html += `<li>
+                                <div>
+                                    <strong>Bật:</strong> ${formattedStart} <br>
+                                    <strong>Tắt:</strong> ${formattedEnd}
+                                    ${repeatLabel} </div>
+                                <button class="delete-btn" onclick="deleteSchedule('${s.id}')" title="Xóa lịch">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </li>`;
+                });
+                schedulesList.innerHTML = html;
+            } else {
+                schedulesList.innerHTML = '<li style="justify-content: center; color: #777;">Chưa có lịch nào đang chờ.</li>';
+            }
+        })
+        .catch(error => {
+            console.error('Lỗi lấy lịch:', error);
+            document.getElementById('schedules').innerHTML = '<li style="color:red">Lỗi kết nối server.</li>';
+        });
+}
+       
+       
+        function checkConnection() {
+            const statusElement = document.getElementById('connection_status');
+            statusElement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang kiểm tra...';
+            fetchWithAuth('/check_connection')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'connected') {
+                        statusElement.innerHTML = `<i class="fas fa-check-circle" style="color: green;"></i> Đã kết nối`;
+                    } else {
+                        statusElement.innerHTML = `<i class="fas fa-times-circle" style="color: red;"></i> Mất kết nối`;
+                        statusElement.innerHTML += `<br><small>Lỗi: ${data.message}</small>`;
+                    }
+                })
+                .catch(error => {
+                    console.error('Lỗi kiểm tra kết nối:', error);
+                    statusElement.innerHTML = `<i class="fas fa-times-circle" style="color: red;"></i> Lỗi cục bộ khi kiểm tra`;
+                });
+        }
+
+        function saveESPConfig() {
+            if (!currentUserId) {
+                alert("Lỗi: Chưa xác định được thiết bị!");
+                return;
+            }
+            
+            const dataCycleInput = document.getElementById('data_cycle_input');
+            const dataCycleVal = dataCycleInput ? dataCycleInput.value : 2000;
+
+            const configData = {
+                dataCycle: parseInt(dataCycleVal) || 2000
+            };
+
+            const path = `devices/${currentUserId}/config`;
+            const db = firebase.database();
+
+            db.ref(path).update(configData)
+                .then(() => {
+                    alert("Đã lưu Data Cycle thành công!");
+                })
+                .catch((error) => {
+                    console.error("Lỗi khi lưu:", error);
+                    alert("Lỗi khi lưu: " + error.message);
+                });
+}
+
+
+        function loadESPConfig() {
+            if (!currentUserId) return;
+            
+            const path = `devices/${currentUserId}/config`;
+            const db = firebase.database();
+
+            db.ref(path).once('value', (snapshot) => {
+                const config = snapshot.val();
+                if (config) {
+                    // Chỉ điền dữ liệu vào ô Data Cycle
+                    const cycleInput = document.getElementById('data_cycle_input');
+                    if (cycleInput) {
+                        cycleInput.value = config.dataCycle || '';
+                    }
+                }
+            });
+        }
+
+
+// Hàm cập nhật biểu đồ
+        function updateChart() {
+            fetchWithAuth('/sensor_history?page=1&per_page=50')
+                .then(response => response.json())
+                .then(data => {
+                    const chartType = document.getElementById('chart_type').value;
+                    
+
+                    const labels = data.data.map(d => formatDateTime(d.timestamp));
+                    const values = data.data.map(d => d[chartType]);
+                    const unit = chartType === 'temperature' ? '°C' : '%';
+
+                    if (sensorChart) {
+                        sensorChart.destroy();
+                    }
+
+                    sensorChart = new Chart(document.getElementById('sensorChart'), {
+                        type: 'line',
+                        data: {
+                            labels: labels, 
+                            datasets: [{
+                                label: chartType === 'temperature' ? 'Nhiệt độ' : chartType === 'humidity' ? 'Độ ẩm không khí' : 'Độ ẩm đất',
+                                data: values, 
+                        
+                                
+                                borderColor: chartType === 'temperature' ? '#ff9800' : chartType === 'humidity' ? '#2196F3' : '#8d6e63',
+                                fill: false
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            scales: {
+                                x: { title: { display: true, text: 'Thời gian' } },
+                                y: { title: { display: true, text: unit } }
+                            }
+                        }
+                    });
+                })
+                .catch(error => console.error('Lỗi lấy dữ liệu lịch sử:', error));
+        }
+
+        function toggleAutoMode(isChecked) {
+            // 1. Gửi lệnh lên server
+            sendCommand('autoenable', isChecked ? 'ON' : 'OFF');
+
+            // 2. Xử lý giao diện (Làm mờ/Khóa ô nhập)
+            const area = document.getElementById('threshold_config_area');
+            
+            if (isChecked) {
+                // Nếu Bật Auto -> Cho phép nhập
+                area.style.opacity = '1';
+                area.style.pointerEvents = 'auto'; 
+            } else {
+                // Nếu Tắt Auto -> Làm mờ và Chặn nhập
+                area.style.opacity = '0.5';       
+                area.style.pointerEvents = 'none'; 
+            }
+        }
+
+    
+        function sendCommand(feed, value) {
+            console.log(`Gửi lệnh: ${feed} = ${value}`);
+            
+            const formData = new FormData();
+            formData.append('feed', feed);
+            formData.append('value', value);
+
+            fetchWithAuth('/control', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    console.log('Thành công');
+                } else {
+                    console.error('Lỗi server:', data.error);
+                }
+            })
+            .catch(error => console.error('Lỗi gửi lệnh:', error));
+        }
+
+
+
+function askAI() {
+    const question = document.getElementById('user_question').value;
+    const responseBox = document.getElementById('chat_response');
+    
+    if (!question) return;
+    
+    responseBox.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang suy nghĩ...';
+    
+    fetchWithAuth('/ask_ai', {
+        method: 'POST',
+            body: { question: question } 
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`Lỗi HTTP: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        // Hiển thị câu trả lời từ AI
+        responseBox.innerText = data.answer;
+    })
+    .catch(err => {
+        console.error("Lỗi AI:", err);
+        responseBox.innerText = "Lỗi kết nối AI: " + err.message;
+    });
+}
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
+        document.addEventListener('DOMContentLoaded', (event) => {
+            console.log("DOM fully loaded and parsed");
+
+
+            firebase.auth().onAuthStateChanged((user) => {
+                if (user) {
+                    // User đã đăng nhập, BÂY GIỜ MỚI CHẠY APP
+                    console.log("User đang đăng nhập:", user.uid);
+                    currentUserId = "esp32_01";  // SHARE ID DEVICE
+
+                    loadESPConfig();
+                    updateSensorData();
+                    updateSchedules();
+                    checkConnection();
+                    syncPumpState();
+                    syncLightState();
+                    syncAutoState();
+                    updateChart();
+
+                    // Và cài đặt các interval
+                    setInterval(updateSensorData, 10000);
+                    setInterval(updateSchedules, 30000);
+                    setInterval(checkConnection, 60000);
+                    setInterval(syncPumpState, 5000);
+                    setInterval(syncLightState, 5000);
+                    setInterval(syncAutoState, 5000);
+                    setInterval(updateChart, 10000);
+
+                } else {
+                    // 2. User đã đăng xuất (hoặc chưa bao giờ đăng nhập)
+                    console.log("Không có ai đăng nhập, chuyển về trang /login");
+
+                    // Chuyển hướng về trang /login (route của Flask)
+                    window.location.href = "/login"; 
+                }
+            });
+        });
+
+        
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'936c6fb9c8dd4527',t:'MTc0NTczNzE1OC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'93a20728a984bf93',t:'MTc0NjI5OTEwNi4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
